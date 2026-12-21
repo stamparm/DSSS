@@ -32,7 +32,7 @@ MUTATIONS = (
      r'r"(?i)[^>]*(AND|OR)[^<]*%d[^<]*"'),
 
     ("title tag: no attributes allowed",
-     r'r"<title[^>]*>(?P<result>[^<]+)</title>"',
+     r'r"<title[^<>]*>(?P<result>[^<]+)</title>"',
      r'r"<title>(?P<result>[^<]+)</title>"'),
 
     ("comparison: whole page not used as a signal",
@@ -42,6 +42,10 @@ MUTATIONS = (
     ("comparison: direction of the fuzzy ratios ignored",
      "vulnerable = ratios[True] > FUZZY_THRESHOLD > ratios[False] and ratios[True] - ratios[False] > FUZZY_THRESHOLD / 10",
      "vulnerable = all(ratios.values()) and min(ratios.values()) < FUZZY_THRESHOLD < max(ratios.values()) and abs(ratios[True] - ratios[False]) > FUZZY_THRESHOLD / 10"),
+
+    ("hostile bodies: quadratic HTML stripping",
+     r'retval[TEXT] = re.sub(r"(?si)<script(?:(?!<script).)+?</script>|<!--(?:(?!<!--).)+?-->|<style(?:(?!<style).)+?</style>|<[^<>]+>|\s+", " ", retval[HTML])',
+     r'retval[TEXT] = re.sub(r"(?si)<script.+?</script>|<!--.+?-->|<style.+?</style>|<[^>]+>|\s+", " ", retval[HTML])'),
 
     ("blocked answers: kept as comparable content",
      'if re.search(BLOCKED_IP_REGEX, retval[HTML]): retval[HTTPCODE], retval[HTML] = None, ""',
@@ -118,7 +122,7 @@ MUTATIONS = (
                 content = _retrieve_content(tampered, data) if phase is GET else _retrieve_content(url, tampered)'''),
 
     ("errors: no signature for Python DB-API tracebacks",
-     r', r"\bpsycopg2?\.[\w.]*Error\b"',
+     r', r"\bpsycopg2?\.[\w.]{0,100}Error\b"',
      ''),
 
     ("errors: no signature for sqlite3 tracebacks",

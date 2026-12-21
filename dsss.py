@@ -13,17 +13,17 @@ TEXT, HTTPCODE, TITLE, HTML = range(4)                                          
 FUZZY_THRESHOLD = 0.95                                                              # ratio value in range (0,1) used for distinguishing True from False responses
 TIMEOUT = 30                                                                        # connection timeout in seconds
 RANDINT = random.randint(1, 255)                                                    # random integer value used across all tests
-BLOCKED_IP_REGEX = r"(?i)(\A|\b)IP\b.*\b(banned|blocked|bl(a|o)ck\s?list|firewall)" # regular expression used for recognition of generic firewall blocking messages
+BLOCKED_IP_REGEX = r"(?i)(\A|\b)IP\b.{0,100}\b(banned|blocked|bl(a|o)ck\s?list|firewall)" # regular expression used for recognition of generic firewall blocking messages
 
 DBMS_ERRORS = {                                                                     # regular expressions used for DBMS recognition based on error message response
-    "MySQL": (r"SQL syntax.*MySQL", r"Warning.*mysql_.*", r"valid MySQL result", r"MySqlClient\."),
-    "PostgreSQL": (r"PostgreSQL.*ERROR", r"Warning.*\Wpg_.*", r"valid PostgreSQL result", r"Npgsql\.", r"\bpsycopg2?\.[\w.]*Error\b"),
-    "Microsoft SQL Server": (r"Driver.* SQL[\-\_\ ]*Server", r"OLE DB.* SQL Server", r"(\W|\A)SQL Server.*Driver", r"Warning.*mssql_.*", r"(\W|\A)SQL Server.*[0-9a-fA-F]{8}", r"(?s)Exception.*\WSystem\.Data\.SqlClient\.", r"(?s)Exception.*\WRoadhouse\.Cms\."),
+    "MySQL": (r"SQL syntax.{0,100}MySQL", r"Warning.{0,100}mysql_", r"valid MySQL result", r"MySqlClient\."),
+    "PostgreSQL": (r"PostgreSQL.{0,100}ERROR", r"Warning.{0,100}\Wpg_", r"valid PostgreSQL result", r"Npgsql\.", r"\bpsycopg2?\.[\w.]{0,100}Error\b"),
+    "Microsoft SQL Server": (r"Driver.{0,100} SQL[\-\_\ ]{0,10}Server", r"OLE DB.{0,100} SQL Server", r"(\W|\A)SQL Server.{0,100}Driver", r"Warning.{0,100}mssql_", r"(\W|\A)SQL Server.{0,100}[0-9a-fA-F]{8}", r"(?s)Exception.{0,500}\WSystem\.Data\.SqlClient\.", r"(?s)Exception.{0,500}\WRoadhouse\.Cms\."),
     "Microsoft Access": (r"Microsoft Access Driver", r"JET Database Engine", r"Access Database Engine"),
-    "Oracle": (r"\bORA-[0-9][0-9][0-9][0-9]", r"Oracle error", r"Oracle.*Driver", r"Warning.*\Woci_.*", r"Warning.*\Wora_.*"),
-    "IBM DB2": (r"CLI Driver.*DB2", r"DB2 SQL error", r"\bdb2_\w+\("),
-    "SQLite": (r"SQLite/JDBCDriver", r"SQLite.Exception", r"System.Data.SQLite.SQLiteException", r"Warning.*sqlite_.*", r"Warning.*SQLite3::", r"\[SQLITE_ERROR\]", r"\bsqlite3\.\w*Error\b"),
-    "Sybase": (r"(?i)Warning.*sybase.*", r"Sybase message", r"Sybase.*Server message.*"),
+    "Oracle": (r"\bORA-[0-9][0-9][0-9][0-9]", r"Oracle error", r"Oracle.{0,100}Driver", r"Warning.{0,100}\Woci_", r"Warning.{0,100}\Wora_"),
+    "IBM DB2": (r"CLI Driver.{0,100}DB2", r"DB2 SQL error", r"\bdb2_\w+\("),
+    "SQLite": (r"SQLite/JDBCDriver", r"SQLite.Exception", r"System.Data.SQLite.SQLiteException", r"Warning.{0,100}sqlite_", r"Warning.{0,100}SQLite3::", r"\[SQLITE_ERROR\]", r"\bsqlite3\.\w*Error\b"),
+    "Sybase": (r"(?i)Warning.{0,100}sybase", r"Sybase message", r"Sybase.{0,100}Server message"),
 }
 
 def _retrieve_content(url, data=None):
@@ -38,9 +38,9 @@ def _retrieve_content(url, data=None):
     retval[HTML] = (retval[HTML].decode("utf8", "ignore") if hasattr(retval[HTML], "decode") else "") or ""
     if re.search(BLOCKED_IP_REGEX, retval[HTML]): retval[HTTPCODE], retval[HTML] = None, ""                     # blocked content must not be compared against anything
     retval[HTML] = re.sub(r"(?i)\b(AND|OR)\b[^<>]{0,32}\b%d\b[^<>]{0,32}" % RANDINT, "__REFLECTED__", retval[HTML])
-    match = re.search(r"<title[^>]*>(?P<result>[^<]+)</title>", retval[HTML], re.I)
+    match = re.search(r"<title[^<>]*>(?P<result>[^<]+)</title>", retval[HTML], re.I)
     retval[TITLE] = match.group("result") if match and "result" in match.groupdict() else None
-    retval[TEXT] = re.sub(r"(?si)<script.+?</script>|<!--.+?-->|<style.+?</style>|<[^>]+>|\s+", " ", retval[HTML])
+    retval[TEXT] = re.sub(r"(?si)<script(?:(?!<script).)+?</script>|<!--(?:(?!<!--).)+?-->|<style(?:(?!<style).)+?</style>|<[^<>]+>|\s+", " ", retval[HTML])
     return retval
 
 def scan_page(url, data=None):

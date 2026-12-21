@@ -12,6 +12,7 @@ Internet.  Run with:
 
 import contextlib
 import io
+import re
 import socket
 import subprocess
 import sys
@@ -184,6 +185,32 @@ class TestTransport(Base):
             urllib.request.urlopen = original
         self.assertEqual(content[dsss.HTML], "")
         self.assertIsNone(content[dsss.HTTPCODE])
+
+
+class TestHostileBodies(unittest.TestCase):
+    """Crafted bodies (e.g. unclosed `<!--a>` runs) made the HTML stripping and signature regexes quadratic."""
+
+    BODIES = ("<!--a>", "<", "<script", "<style", "<title", "IP ", "Warning", "Exception", "psycopg.")
+
+    def test_retrieve_content_is_linear(self):
+        original = urllib.request.urlopen
+        try:
+            for token in self.BODIES:
+                body = (token * (100000 // len(token))).encode()
+                urllib.request.urlopen = lambda *args, **kwargs: io.BytesIO(body)
+                started = time.time()
+                dsss._retrieve_content("http://127.0.0.1:1/x?id=1")
+                self.assertLess(time.time() - started, 1.0, token)
+        finally:
+            urllib.request.urlopen = original
+
+    def test_error_signatures_are_linear(self):
+        for token in self.BODIES:
+            content = token * (100000 // len(token))
+            started = time.time()
+            for regex in (regex for dbms in dsss.DBMS_ERRORS for regex in dsss.DBMS_ERRORS[dbms]):
+                re.search(regex, content, re.I)
+            self.assertLess(time.time() - started, 1.0, token)
 
 
 class TestErrorSignatures(Base):
